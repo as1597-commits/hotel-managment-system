@@ -1,0 +1,165 @@
+CREATE DATABASE hotel_db;
+
+USE hotel_db;
+
+CREATE TABLE rooms (
+  room_id INT AUTO_INCREMENT PRIMARY KEY,
+  room_number VARCHAR(10),
+  room_type VARCHAR(20),
+  price DOUBLE,
+  is_booked BOOLEAN DEFAULT FALSE
+);
+
+CREATE TABLE customers (
+  customer_id INT AUTO_INCREMENT PRIMARY KEY,
+  name VARCHAR(100),
+  phone VARCHAR(15),
+  room_number VARCHAR(10)
+);
+
+
+DBConnection.java
+import java.sql.*;
+
+public class DBConnection {
+    private static final String URL = "jdbc:mysql://localhost:3306/hotel_db";
+    private static final String USER = "root";  // your MySQL username
+    private static final String PASS = "";      // your MySQL password
+
+    public static Connection getConnection() {
+        try {
+            return DriverManager.getConnection(URL, USER, PASS);
+        } catch (SQLException e) {
+            System.out.println("Database connection failed!");
+            e.printStackTrace();
+            return null;
+        }
+    }
+}
+
+
+room.java
+public class Room {
+    int id;
+    String number;
+    String type;
+    double price;
+    boolean isBooked;
+
+    public Room(String number, String type, double price) {
+        this.number = number;
+        this.type = type;
+        this.price = price;
+        this.isBooked = false;
+    }
+}
+
+
+customer.java
+public class Customer {
+    int id;
+    String name;
+    String phone;
+    String roomNumber;
+
+    public Customer(String name, String phone, String roomNumber) {
+        this.name = name;
+        this.phone = phone;
+        this.roomNumber = roomNumber;
+    }
+}
+
+
+hotel managament system.java
+import java.sql.*;
+import java.util.Scanner;
+
+public class HotelManagementSystem {
+    static Scanner sc = new Scanner(System.in);
+    static Connection conn = DBConnection.getConnection();
+
+    public static void main(String[] args) {
+        System.out.println("==== Hotel Management System ====");
+        while (true) {
+            System.out.println("\n1. Add Room");
+            System.out.println("2. Book Room");
+            System.out.println("3. View Rooms");
+            System.out.println("4. Exit");
+            System.out.print("Choose: ");
+            int choice = sc.nextInt();
+
+            switch (choice) {
+                case 1 -> addRoom();
+                case 2 -> bookRoom();
+                case 3 -> viewRooms();
+                case 4 -> System.exit(0);
+                default -> System.out.println("Invalid choice!");
+            }
+        }
+    }
+
+    static void addRoom() {
+        try {
+            System.out.print("Room Number: ");
+            String num = sc.next();
+            System.out.print("Room Type: ");
+            String type = sc.next();
+            System.out.print("Price: ");
+            double price = sc.nextDouble();
+
+            PreparedStatement ps = conn.prepareStatement("INSERT INTO rooms (room_number, room_type, price) VALUES (?,?,?)");
+            ps.setString(1, num);
+            ps.setString(2, type);
+            ps.setDouble(3, price);
+            ps.executeUpdate();
+            System.out.println("Room added successfully!");
+        } catch (Exception e) {
+            e.printStackTrace();
+        }
+    }
+
+    static void bookRoom() {
+        try {
+            System.out.print("Customer Name: ");
+            String name = sc.next();
+            System.out.print("Phone: ");
+            String phone = sc.next();
+            System.out.print("Room Number: ");
+            String roomNum = sc.next();
+
+            PreparedStatement ps1 = conn.prepareStatement("UPDATE rooms SET is_booked=true WHERE room_number=?");
+            ps1.setString(1, roomNum);
+            int updated = ps1.executeUpdate();
+
+            if (updated > 0) {
+                PreparedStatement ps2 = conn.prepareStatement("INSERT INTO customers (name, phone, room_number) VALUES (?,?,?)");
+                ps2.setString(1, name);
+                ps2.setString(2, phone);
+                ps2.setString(3, roomNum);
+                ps2.executeUpdate();
+                System.out.println("Room booked successfully!");
+            } else {
+                System.out.println("Room not found or already booked!");
+            }
+        } catch (Exception e) {
+            e.printStackTrace();
+        }
+    }
+
+    static void viewRooms() {
+        try {
+            Statement st = conn.createStatement();
+            ResultSet rs = st.executeQuery("SELECT * FROM rooms");
+            System.out.println("\nRoom No | Type | Price | Booked");
+            while (rs.next()) {
+                System.out.printf("%s | %s | %.2f | %s%n",
+                    rs.getString("room_number"),
+                    rs.getString("room_type"),
+                    rs.getDouble("price"),
+                    rs.getBoolean("is_booked") ? "Yes" : "No");
+            }
+        } catch (Exception e) {
+            e.printStackTrace();
+        }
+    }
+}
